@@ -1,0 +1,18 @@
+# 依赖与构建产物
+node_modules/
+dist/
+build/
+
+# 本机私有配置：真实安装路径、账号切换脚本位置，绝不入库
+agents.local.json
+config/keys.json
+
+# 运行时数据
+room/inbox.json
+*.log
+logs/
+
+# 系统杂项
+.DS_Store
+Thumbs.db
+desktop.ini

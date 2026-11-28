@@ -1,0 +1,39 @@
+{
+  "room": {
+    "router": "gpt",
+    "maxTasks": 3,
+    "places": [
+      "D:\\02_Projects",
+      "D:\\02_Projects\\D0202_Personal"
+    ]
+  },
+  "roles": {
+    "gpt": {
+      "strengths": "方案设计、结构化长文、代码实现、需要严格遵循规范的写作；适合当调度者和主要执行者"
+    },
+    "gemini": {
+      "strengths": "大范围资料梳理、长上下文阅读、多方案对比；适合做调研与交叉审查"
+    },
+    "claude": {
+      "strengths": "长文档编辑、语气与结构打磨、边界情况推敲"
+    },
+    "qwen": {
+      "strengths": "中文语境改写、国内规范适配"
+    },
+    "workbuddy": {
+      "strengths": "CodeBuddy CLI，支持多模型与工具调用，适合长流程任务、文档与资料整理、需要读写本地文件的工程活"
+    },
+    "antigravity": {
+      "strengths": "GUI 型 IDE（内置 Gemini），适合在真实仓库里做多文件改动、跑测试、看界面截图；不能自动返回结果，只能投递"
+    },
+    "trae": {
+      "strengths": "GUI 型 IDE，适合在其工作区里做多文件重构；其命令行只是文件打开器，不能派活，只能投递"
+    },
+    "doubao": {
+      "strengths": "中文问答与文案，适合口语化表达、中文语感打磨；只有 GUI 与云端 API，不能自动返回结果"
+    },
+    "deepseek": {
+      "strengths": "GUI 型客户端，适合推理类问题与代码解读；不能自动返回结果，只能投递"
+    }
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "_说明": "kind=cli 的代理靠 spawn 子进程自动执行；kind=gui 的代理没有可派活的命令行入口，只能把任务投递给它等人工/MCP 认领。路径支持 ${VAR} 与 %VAR% 占位符，未定义的环境变量会原样保留。本机真实路径请写进 agents.local.json（已在 .gitignore 中），不要改这里。",
+  "defaults": {
+    "timeoutSec": 600
+  },
+  "agents": {
+    "gpt": {
+      "kind": "cli",
+      "label": "OpenAI Codex CLI（走 ChatGPT 订阅登录态）",
+      "hint": "需要先安装 @openai/codex 并 codex login",
+      "command": "codex",
+      "args": [
+        "exec",
+        "--skip-git-repo-check",
+        "Complete the task described in the stdin context. Print only the final answer, no preamble."
+      ],
+      "writeArgs": ["--sandbox", "workspace-write"],
+      "promptVia": "stdin",
+      "enabled": true
+    },
+    "workbuddy": {
+      "kind": "cli",
+      "label": "WorkBuddy / CodeBuddy CLI",
+      "hint": "首次使用需在终端运行一次 codebuddy，输入 /login 完成登录；不在 PATH 时用 agents.local.json 覆盖 command/args",
+      "command": "codebuddy",
+      "args": [
+        "-p",
+        "--permission-mode",
+        "dontAsk",
+        "Answer the request supplied on stdin. Output only the final answer."
+      ],
+      "promptVia": "stdin",
+      "enabled": true
+    },
+    "gemini": {
+      "kind": "cli",
+      "label": "Google Gemini CLI",
+      "hint": "首次使用需在终端运行一次 gemini 完成 Google 账号登录",
+      "command": "gemini",
+      "args": ["-p", "Answer the request supplied on stdin. Output only the final answer."],
+      "promptVia": "stdin",
+      "enabled": true
+    },
+    "claude": {
+      "kind": "cli",
+      "label": "Anthropic Claude Code",
+      "command": "claude",
+      "args": ["-p", "Answer the request supplied on stdin. Output only the final answer."],
+      "promptVia": "stdin",
+      "enabled": false
+    },
+    "qwen": {
+      "kind": "cli",
+      "label": "Qwen Code CLI",
+      "command": "qwen",
+      "args": ["-p", "Answer the request supplied on stdin. Output only the final answer."],
+      "promptVia": "stdin",
+      "enabled": false
+    },
+    "antigravity": {
+      "kind": "gui",
+      "label": "Antigravity（GUI）",
+      "app": "${LOCALAPPDATA}\\Programs\\antigravity\\Antigravity.exe",
+      "enabled": true
+    },
+    "trae": {
+      "kind": "gui",
+      "label": "Trae CN（GUI）",
+      "app": "${AI_IDE_HOME}\\Trae CN\\Trae CN.exe",
+      "enabled": true
+    },
+    "doubao": {
+      "kind": "gui",
+      "label": "豆包桌面版（GUI）",
+      "app": "${AI_IDE_HOME}\\Doubao\\Doubao.exe",
+      "enabled": true
+    },
+    "deepseek": {
+      "kind": "gui",
+      "label": "DeepSeek Harness（GUI）",
+      "app": "${AI_IDE_HOME}\\Deepseek Harness\\DeepSeek Harness.exe",
+      "enabled": true
+    }
+  }
+}

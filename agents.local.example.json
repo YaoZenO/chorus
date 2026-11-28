@@ -1,0 +1,30 @@
+{
+  "_说明": "复制本文件为 agents.local.json 后按你的机器改。它已被 .gitignore 忽略，不会进版本库。结构与 agents.json 一致，深度合并覆盖；args 数组整体替换。",
+  "agents": {
+    "workbuddy": {
+      "command": "node",
+      "args": [
+        "C:\\Program Files\\WorkBuddy\\resources\\app.asar.unpacked\\cli\\bin\\codebuddy",
+        "-p",
+        "--permission-mode",
+        "dontAsk",
+        "Answer the request supplied on stdin. Output only the final answer."
+      ]
+    },
+    "antigravity": {
+      "app": "${LOCALAPPDATA}\\Programs\\antigravity\\Antigravity.exe"
+    },
+    "trae": {
+      "app": "D:\\Apps\\Trae CN\\Trae CN.exe"
+    },
+    "doubao": {
+      "app": "D:\\Apps\\Doubao\\Doubao.exe"
+    },
+    "deepseek": {
+      "app": "D:\\Apps\\Deepseek Harness\\DeepSeek Harness.exe"
+    }
+  },
+  "paths": {
+    "workdaddySwitch": "D:\\Apps\\WorkDaddy\\scripts\\switch.js"
+  }
+}

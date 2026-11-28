@@ -1,0 +1,1070 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>作战室 · 多代理调度台</title>
+<style>
+  :root{
+    --bg:#f7f7f4; --panel:#fff; --line:#e4e4de; --line2:#eeece6;
+    --ink:#1c1c1a; --muted:#78786f; --faint:#a3a39a;
+    --accent:#1f6f4a; --accent-soft:#eaf3ee; --warn:#a86411; --bad:#a6372b;
+    --radius:10px;
+    --shadow:0 1px 2px rgba(28,28,26,.05), 0 8px 24px -12px rgba(28,28,26,.18);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:14px/1.6 "Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;}
+
+  /* ---------- 顶栏 ---------- */
+  header{display:flex;align-items:center;gap:14px;padding:16px 26px 12px;border-bottom:1px solid var(--line2)}
+  .brand{font-size:15px;font-weight:680;letter-spacing:.3px;display:flex;align-items:center;gap:8px}
+  .brand i{display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--accent);transform:rotate(45deg)}
+  .agents{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+  .tag{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;padding:3px 9px;border-radius:999px;
+    border:1px solid var(--line);background:var(--panel);color:var(--muted);white-space:nowrap}
+  .tag b{font-weight:600;color:var(--ink)}
+  .tag.cli b{color:var(--accent)}
+  .tag.gui b{color:var(--warn)}
+  .tag.off{opacity:.45;text-decoration:line-through}
+  .tag::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.5}
+  .tag.cli::before{background:var(--accent);opacity:1}
+  .tag.gui::before{background:var(--warn);opacity:1}
+
+  /* ---------- 账号条 ---------- */
+  .acctbar{display:flex;gap:10px;padding:12px 26px 0;overflow-x:auto;flex-wrap:wrap}
+  .acct{display:flex;align-items:center;gap:11px;background:var(--panel);border:1px solid var(--line);
+    border-radius:var(--radius);padding:9px 12px;min-width:280px;flex:1 1 280px;max-width:400px;
+    position:relative;transition:.15s}
+  .acct.current{border-color:#c5dccd;background:linear-gradient(180deg,#fbfdfb,#fff);
+    box-shadow:inset 3px 0 0 var(--accent)}
+  .acct .ava{width:34px;height:34px;border-radius:50%;flex:none;display:grid;place-items:center;
+    color:#fff;font-size:13px;font-weight:650;position:relative;overflow:hidden;letter-spacing:.5px}
+  .acct .ava img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .acct .who{min-width:0;flex:1}
+  .acct .nick{font-size:13px;font-weight:620;display:flex;align-items:center;gap:6px;line-height:1.35}
+  .acct .badge{font-size:9.5px;font-weight:600;color:var(--accent);background:var(--accent-soft);
+    padding:1px 5px;border-radius:4px;letter-spacing:.3px}
+  .acct .meta{font-size:10.5px;color:var(--faint);font-family:ui-monospace,Consolas,monospace;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.5}
+  .acct .credit{text-align:right;flex:none;min-width:78px}
+  .acct .num{font-size:14px;font-weight:680;font-variant-numeric:tabular-nums;line-height:1.2}
+  .acct .num small{font-size:9.5px;font-weight:500;color:var(--faint);margin-left:1px}
+  .acct .bar{height:3px;border-radius:2px;background:#eeeee7;margin:4px 0 3px;overflow:hidden}
+  .acct .bar i{display:block;height:100%;background:var(--accent);border-radius:2px}
+  .acct .note{font-size:10px;color:var(--faint);white-space:nowrap}
+  .acct .note.warn{color:var(--warn)}
+  .acct .use{position:absolute;right:8px;bottom:6px;font-size:10px;padding:1px 7px;opacity:0;
+    transition:.15s;border-radius:5px}
+  .acct:hover .use{opacity:1}
+  .acct .use.arm{opacity:1;background:#fdf0ee;color:var(--bad);border-color:#f0d5d0}
+  .acct-loading{font-size:12px;color:var(--faint);padding:6px 0}
+
+  /* ---------- 账号卡（对齐 WorkDaddy 账号页） ---------- */
+  .accbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:10px;padding:12px 26px 0}
+  .acc{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:11px 13px 9px;position:relative;transition:.15s}
+  .acc.current{border-color:#c5dccd;box-shadow:inset 3px 0 0 var(--accent);background:linear-gradient(180deg,#fbfdfb,#fff)}
+  .acc-top{display:flex;align-items:center;gap:10px;min-width:0}
+  .acc .ava{width:32px;height:32px;border-radius:50%;flex:none;display:grid;place-items:center;
+    color:#fff;font-size:12.5px;font-weight:650;position:relative;overflow:hidden;letter-spacing:.3px}
+  .acc .ava img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .acc .idbox{min-width:0;flex:1}
+  .acc .nm{font-size:13px;font-weight:640;display:flex;align-items:center;gap:5px;flex-wrap:wrap;line-height:1.35}
+  .acc .nm i{font-style:normal;font-size:9.5px;font-weight:520;padding:1px 5px;border-radius:4px;
+    background:#f3f3ed;color:var(--muted);border:1px solid var(--line2)}
+  .acc .nm i.ok{background:var(--accent-soft);color:var(--accent);border-color:#d9e9e0}
+  .acc .nm i.cur{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .acc .sm{font-size:10.5px;color:var(--faint);font-family:ui-monospace,Consolas,monospace;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+  .acc .amt{margin-left:auto;text-align:right;flex:none}
+  .acc .amt b{font-size:17px;font-weight:680;font-variant-numeric:tabular-nums;line-height:1.1}
+  .acc .amt small{font-size:9.5px;color:var(--faint);margin-left:2px;font-weight:500}
+  .vbar{height:6px;margin:9px 0 7px;border-radius:3px;position:relative;overflow:hidden;
+    background:repeating-linear-gradient(90deg,#ecece6 0 5px,transparent 5px 7px)}
+  .vbar i{position:absolute;left:0;top:0;height:100%;border-radius:3px;
+    background:repeating-linear-gradient(90deg,var(--accent) 0 5px,transparent 5px 7px)}
+  .acc-foot{display:flex;align-items:center;gap:8px;font-size:10.5px;color:var(--muted)}
+  .acc-foot .tl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .acc-foot .used{margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--faint)}
+  .acc-foot .used b{color:var(--warn);font-weight:620}
+  .acc-acts{display:flex;align-items:center;gap:6px;margin-top:8px}
+  .acc-acts button{font-size:10px;padding:2px 8px;border-radius:6px;border:1px solid var(--line);
+    background:#fdfdfb;color:var(--muted);cursor:pointer;white-space:nowrap}
+  .acc-acts button:hover{color:var(--ink);border-color:#d6d6ce}
+  .acc-acts .use{opacity:0}
+  .acc:hover .acc-acts .use{opacity:1}
+  .acc-acts .use.arm{opacity:1;background:#fdf0ee;color:var(--bad);border-color:#f0d5d0}
+
+  /* ---------- 到期分布弹窗 ---------- */
+  .mini.wide{width:min(780px,100%)}
+  .expbody{display:flex;min-height:0;max-height:430px}
+  .expcol{flex:1;min-width:0;padding:12px 16px;overflow:auto}
+  .expcol + .expcol{border-left:1px solid var(--line2);background:#fcfcfa}
+  .expcol h4{margin:0 0 8px;font-size:10.5px;font-weight:600;color:var(--faint);letter-spacing:.4px}
+  .exprow{display:grid;grid-template-columns:52px 1fr 62px;align-items:center;gap:8px;
+    font-size:11px;padding:3px 0;color:var(--muted)}
+  .exprow .d{white-space:nowrap;font-variant-numeric:tabular-nums}
+  .exprow .v{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink);font-weight:560}
+  .exprow.hot .v{color:var(--warn)}
+  .bb{height:6px;border-radius:3px;position:relative;overflow:hidden;
+    background:repeating-linear-gradient(90deg,#ecece6 0 4px,transparent 4px 6px)}
+  .bb i{position:absolute;left:0;top:0;height:100%;
+    background:repeating-linear-gradient(90deg,#6fae8d 0 4px,transparent 4px 6px)}
+  .exprow.hot .bb i{background:repeating-linear-gradient(90deg,#d8a154 0 4px,transparent 4px 6px)}
+  .pk{display:grid;grid-template-columns:1fr 54px 52px;gap:8px;font-size:10.5px;padding:4px 0;
+    border-bottom:1px dashed var(--line2);color:var(--muted)}
+  .pk:last-child{border-bottom:none}
+  .pk .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pk .r{text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
+  .pk .e{text-align:right;color:var(--faint);font-variant-numeric:tabular-nums}
+
+  /* ---------- 额度总览 ---------- */
+  .qsec{padding:14px 26px 2px}
+  .qhead{display:flex;align-items:center;gap:10px;margin-bottom:9px}
+  .qhead b{font-size:12.5px;font-weight:650;letter-spacing:.2px}
+  .qhead .sub{font-size:11px;color:var(--faint)}
+  .qhead .sp{flex:1}
+  .qhead button{font-size:11px;padding:3px 10px;border-radius:7px;border:1px solid var(--line);
+    background:var(--panel);color:var(--muted);cursor:pointer}
+  .qhead button:hover{color:var(--ink);border-color:#d6d6ce}
+  .qgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(228px,1fr));gap:10px}
+  .qc{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px 11px;
+    display:flex;flex-direction:column;gap:7px;min-height:118px}
+  .qc.dim{background:#fbfbf8}
+  .qc-top{display:flex;align-items:center;gap:7px;min-width:0}
+  .qc-name{font-size:12.5px;font-weight:640;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .qc-badge{font-size:9.5px;font-weight:600;padding:1px 6px;border-radius:999px;flex:none;
+    border:1px solid var(--line2);color:var(--faint);background:#fafaf7}
+  .qc-badge.ok{color:var(--accent);background:var(--accent-soft);border-color:#d9e9e0}
+  .qc-badge.part{color:var(--warn);background:#fdf6ec;border-color:#f0e3cd}
+  .qc-main{font-size:20px;font-weight:680;line-height:1.15;font-variant-numeric:tabular-nums;letter-spacing:-.2px}
+  .qc-main small{font-size:11px;font-weight:500;color:var(--faint);margin-left:2px}
+  .qc-main .pct{font-size:13px;font-weight:600;color:var(--muted);margin-left:3px}
+  .qc-win{display:flex;flex-direction:column;gap:3px}
+  .qc-wl{display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);gap:6px}
+  .qc-wl span:last-child{color:var(--faint);white-space:nowrap}
+  .qc-bar{height:4px;border-radius:2px;background:#eeece6;overflow:hidden}
+  .qc-bar i{display:block;height:100%;border-radius:2px;background:var(--accent)}
+  .qc-bar i.hot{background:var(--warn)}
+  .qc-bar i.fill{background:#b9d4c6}
+  .qc-chips{display:flex;gap:5px;flex-wrap:wrap}
+  .qc-chip{font-size:10px;color:var(--muted);background:#f7f7f2;border:1px solid var(--line2);
+    border-radius:6px;padding:1px 6px;font-variant-numeric:tabular-nums}
+  .qc-chip b{color:var(--ink);font-weight:620}
+  .qc-note{font-size:10px;color:var(--faint);line-height:1.45;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .qc-foot{margin-top:auto;display:flex;align-items:center;gap:6px;font-size:9.5px;color:var(--faint)}
+  .qc-foot .sp{flex:1}
+  .qc-foot a,.qc-foot button{font-size:9.5px;color:var(--muted);text-decoration:none;background:none;
+    border:1px solid var(--line);border-radius:5px;padding:1px 6px;cursor:pointer;white-space:nowrap;flex:none}
+  .qc-foot a:hover,.qc-foot button:hover{color:var(--ink);border-color:#d6d6ce}
+
+  /* ---------- 小对话框 ---------- */
+  .mini{width:min(430px,100%);height:auto;background:var(--panel);border-radius:14px;box-shadow:var(--shadow);
+    display:flex;flex-direction:column;overflow:hidden}
+  .mini .body{padding:16px 18px 6px}
+  .mini p{font-size:12px;color:var(--muted);margin:0 0 11px;line-height:1.6}
+  .kinput{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;
+    font:12.5px ui-monospace,Consolas,monospace;color:var(--ink);outline:none;background:#fdfdfb}
+  .kinput:focus{border-color:#b9d4c6;background:#fff}
+
+  /* ---------- 项目栏 ---------- */
+  .projbar{display:flex;align-items:center;gap:12px;padding:14px 26px 0}
+  .projbtn{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);
+    border-radius:var(--radius);padding:8px 14px 8px 12px;cursor:pointer;max-width:640px;
+    font:inherit;color:inherit;text-align:left;transition:.15s}
+  .projbtn:hover{border-color:#cfd8d2;box-shadow:var(--shadow)}
+  .projbtn .ico{width:26px;height:26px;border-radius:6px;background:var(--accent-soft);display:grid;place-items:center;
+    font-size:13px;flex:none}
+  .projbtn .txt{min-width:0;display:flex;flex-direction:column;line-height:1.3}
+  .projbtn .pname{font-weight:620;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .projbtn .ppath{font-size:11.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    font-family:ui-monospace,Consolas,monospace}
+  .projbtn .caret{color:var(--faint);font-size:11px;margin-left:2px}
+  .chk{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);cursor:pointer;white-space:nowrap}
+  .chk input{accent-color:var(--accent)}
+
+  /* ---------- 输入 ---------- */
+  .composer{padding:14px 26px 10px;display:flex;flex-direction:column;gap:10px}
+  textarea{width:100%;min-height:78px;resize:vertical;padding:12px 14px;border:1px solid var(--line);
+    border-radius:var(--radius);background:var(--panel);font:inherit;color:inherit;outline:none;transition:.15s}
+  textarea:focus{border-color:#b9c9c0;box-shadow:0 0 0 3px rgba(31,111,74,.08)}
+  textarea::placeholder{color:var(--faint)}
+  .actions{display:flex;align-items:center;gap:10px}
+  button{padding:8px 18px;border:1px solid transparent;border-radius:8px;background:var(--accent);
+    color:#fff;font:inherit;font-weight:600;cursor:pointer;transition:.15s}
+  button:hover:not(:disabled){background:#1a5f3f}
+  button:disabled{opacity:.4;cursor:default}
+  button.ghost{background:transparent;color:var(--muted);border-color:var(--line);font-weight:500}
+  button.ghost:hover:not(:disabled){background:#f0f0ea;color:var(--ink)}
+  button.mini{padding:5px 11px;font-size:12px;font-weight:550}
+  .stage{margin-left:auto;font-size:12px;color:var(--muted);text-align:right;max-width:52%;line-height:1.4}
+
+  /* ---------- 计划 ---------- */
+  .plan{display:flex;gap:8px;flex-wrap:wrap;padding:4px 26px 12px}
+  .chip{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px 12px;
+    font-size:12px;color:var(--muted);max-width:100%}
+  .chip b{color:var(--ink);font-weight:600}
+  .chip.gui{border-color:#e8dcc8;background:#fdf8f0}
+
+  /* ---------- 卡片 ---------- */
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;padding:0 26px 30px}
+  .grid > .card:only-child{max-width:860px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;
+    display:flex;flex-direction:column;min-height:190px;box-shadow:0 1px 2px rgba(28,28,26,.03)}
+  .card.manual{border-color:#eadcc6;background:#fffdf9}
+  .card .head{display:flex;align-items:center;gap:8px;padding:11px 13px;border-bottom:1px solid var(--line2)}
+  .dot{width:7px;height:7px;border-radius:50%;background:#cbcbc4;flex:none}
+  .dot.run{background:var(--warn);animation:pulse 1.1s infinite}
+  .dot.ok{background:var(--accent)}
+  .dot.bad{background:var(--bad)}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.2}}
+  .card .name{font-weight:640;font-size:13px}
+  .card .kind{font-size:10.5px;padding:1px 6px;border-radius:4px;background:var(--accent-soft);color:var(--accent);
+    font-weight:600;letter-spacing:.2px}
+  .card.manual .kind{background:#f6ecd9;color:var(--warn)}
+  .card .sub{color:var(--faint);font-size:11.5px;margin-left:auto;font-variant-numeric:tabular-nums}
+  .card .why{color:var(--muted);font-size:12px;padding:9px 13px 0;line-height:1.5}
+  .card .log{font:11.5px/1.5 ui-monospace,Consolas,monospace;color:var(--faint);
+    padding:8px 13px 0;max-height:86px;overflow:auto;white-space:pre-wrap;word-break:break-word}
+  .card pre{margin:0;padding:10px 13px 14px;font:12px/1.65 ui-monospace,Consolas,monospace;
+    white-space:pre-wrap;word-break:break-word;overflow:auto;flex:1;max-height:400px}
+  .card .foot{display:flex;gap:7px;padding:10px 13px;border-top:1px solid var(--line2);flex-wrap:wrap}
+  .card .promptbox{margin:9px 13px 0;padding:9px 10px;background:#fff;border:1px dashed #e0d3bd;border-radius:7px;
+    font:11.5px/1.55 ui-monospace,Consolas,monospace;color:var(--muted);max-height:150px;overflow:auto;
+    white-space:pre-wrap;word-break:break-word}
+  .waiting{color:var(--warn);font-size:11.5px;display:flex;align-items:center;gap:6px;padding:8px 13px 0}
+  .waiting::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--warn);animation:pulse 1.2s infinite}
+  .empty{color:var(--faint);padding:44px 26px;font-size:13px;grid-column:1/-1;text-align:center}
+
+  /* ---------- 目录选择器 ---------- */
+  .mask{position:fixed;inset:0;background:rgba(28,28,26,.34);backdrop-filter:blur(2px);
+    display:none;align-items:center;justify-content:center;z-index:50;padding:24px}
+  .mask.on{display:flex}
+  .dlg{width:min(880px,100%);height:min(560px,100%);background:var(--panel);border-radius:14px;
+    box-shadow:0 24px 64px -16px rgba(0,0,0,.32);display:flex;flex-direction:column;overflow:hidden}
+  .dlg-h{display:flex;align-items:center;padding:15px 18px;border-bottom:1px solid var(--line2)}
+  .dlg-h b{font-size:13.5px;font-weight:640}
+  .dlg-h .x{margin-left:auto;background:none;border:none;color:var(--faint);font-size:19px;line-height:1;
+    padding:2px 6px;cursor:pointer;border-radius:6px}
+  .dlg-h .x:hover{background:#f2f2ec;color:var(--ink)}
+  .dlg-b{flex:1;display:flex;min-height:0}
+  aside{width:186px;border-right:1px solid var(--line2);padding:10px 8px;overflow:auto;background:#fbfbf8;flex:none}
+  aside .grp{font-size:10.5px;color:var(--faint);letter-spacing:.6px;text-transform:uppercase;
+    padding:8px 8px 4px;font-weight:600}
+  aside .item{display:flex;align-items:center;gap:7px;padding:6px 8px;border-radius:7px;cursor:pointer;
+    font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  aside .item:hover{background:#f0f0e9;color:var(--ink)}
+  aside .item.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+  .browser{flex:1;display:flex;flex-direction:column;min-width:0}
+  .crumbs{display:flex;align-items:center;gap:2px;padding:10px 14px;border-bottom:1px solid var(--line2);
+    overflow-x:auto;white-space:nowrap;flex:none}
+  .crumbs .c{padding:3px 7px;border-radius:6px;font-size:12px;color:var(--muted);cursor:pointer;flex:none}
+  .crumbs .c:hover{background:#f2f2ec;color:var(--ink)}
+  .crumbs .c.last{color:var(--ink);font-weight:600}
+  .crumbs .sep{color:#d4d4cc;font-size:11px;flex:none}
+  .list{flex:1;overflow:auto;padding:8px}
+  .row-i{display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:7px;cursor:pointer;
+    font-size:13px;color:var(--muted)}
+  .row-i:hover{background:#f4f4ee;color:var(--ink)}
+  .row-i .fi{width:15px;text-align:center;font-size:12px;flex:none;opacity:.65}
+  .row-i .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .list .msg{padding:26px 12px;text-align:center;color:var(--faint);font-size:12.5px}
+  .dlg-f{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--line2);background:#fbfbf8}
+  .curp{flex:1;min-width:0;font:11.5px ui-monospace,Consolas,monospace;color:var(--muted);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left}
+
+  /* ---------- toast ---------- */
+  .toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,14px);background:#23231f;color:#f3f3ee;
+    font-size:12.5px;line-height:1.5;padding:9px 16px;border-radius:9px;max-width:min(620px,90vw);
+    box-shadow:0 12px 30px -10px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:.22s;z-index:80}
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+
+  @media (max-width:1180px){ .tag.off{display:none} }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><i></i>作战室</div>
+  <div class="agents" id="agents"></div>
+</header>
+
+<div class="accbar" id="acctbar"><div class="acct-loading">读取账号…</div></div>
+
+<div class="qsec">
+  <div class="qhead">
+    <b>额度总览</b>
+    <span class="sub" id="qsub">读取中…</span>
+    <span class="sp"></span>
+    <button id="qrefresh">刷新</button>
+  </div>
+  <div class="qgrid" id="qgrid"></div>
+</div>
+
+<div class="projbar">
+  <button class="projbtn" id="projbtn">
+    <span class="ico" id="pico">📁</span>
+    <span class="txt">
+      <span class="pname" id="pname">选择项目文件夹</span>
+      <span class="ppath" id="ppath">点这里挑一个目录，不用记路径</span>
+    </span>
+    <span class="caret">▾</span>
+  </button>
+  <label class="chk"><input type="checkbox" id="allowGui" checked /> 允许派给 GUI 应用</label>
+</div>
+
+<div class="composer">
+  <textarea id="task" placeholder="一句话说清要做什么。例如：把 PD-001 的 C 章 MVP 范围写出来，先给取舍建议再给清单。"></textarea>
+  <div class="actions">
+    <button id="run">派活</button>
+    <button id="clear" class="ghost">清空</button>
+    <span class="stage" id="stage"></span>
+  </div>
+</div>
+
+<div class="plan" id="plan"></div>
+<div class="grid" id="grid">
+  <div class="empty">还没开工。选好文件夹，写完任务按「派活」。</div>
+</div>
+
+<div class="mask" id="mask">
+  <div class="dlg">
+    <div class="dlg-h"><b>选择项目文件夹</b><button class="x" id="closeDlg">×</button></div>
+    <div class="dlg-b">
+      <aside id="places"></aside>
+      <div class="browser">
+        <div class="crumbs" id="crumbs"></div>
+        <div class="list" id="dirlist"></div>
+      </div>
+    </div>
+    <div class="dlg-f">
+      <span class="curp" id="curp">未选择</span>
+      <button id="pick">就用这个文件夹</button>
+    </div>
+  </div>
+</div>
+
+<div class="mask" id="expmask">
+  <div class="mini wide">
+    <div class="dlg-h"><b id="exptitle">积分到期分布</b><button class="x" id="expclose">×</button></div>
+    <div class="expbody">
+      <div class="expcol" id="expbuckets"></div>
+      <div class="expcol" id="exppacks"></div>
+    </div>
+    <div class="dlg-f"><span class="curp" id="expfoot"></span><button id="expall">看 3 个账号合计</button></div>
+  </div>
+</div>
+
+<div class="mask" id="keymask">
+  <div class="mini">
+    <div class="dlg-h"><b>DeepSeek API Key</b><button class="x" id="keyclose">×</button></div>
+    <div class="body">
+      <p>只存在本机 <code>chorus\config\keys.json</code>，用来调 DeepSeek 的余额接口。保存前会先校验一次。</p>
+      <input class="kinput" id="keyinput" placeholder="sk-..." autocomplete="off" spellcheck="false" />
+    </div>
+    <div class="dlg-f">
+      <span class="curp" id="keymsg"></span>
+      <button id="keysave">保存并校验</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = (ms) => (ms / 1000).toFixed(1) + 's';
+
+let cards = new Map();      // agent -> { el, ... }
+let manualCards = new Map(); // taskId -> rec
+let pollTimer = null;
+let pollSince = '';
+let t0 = 0;
+let curDir = '';            // 当前浏览目录
+let pickedDir = '';         // 已确认的项目目录
+
+/* ================= 代理状态 ================= */
+function loadAgents() {
+  fetch('/api/agents').then(r => r.json()).then(d => {
+    const on = d.agents.filter(a => a.available);
+    const off = d.agents.filter(a => !a.available);
+    const tags = on.map(a => {
+      const cls = a.kind === 'gui' ? 'gui' : 'cli';
+      const suffix = a.kind === 'gui' ? ' · GUI' : '';
+      const tip = a.hint || a.label || a.name;
+      return `<span class="tag ${cls}" title="${esc(tip)}"><b>${esc(a.name)}</b>${suffix}</span>`;
+    });
+    if (off.length) {
+      tags.push(`<span class="tag off" title="未安装或未启用：${esc(off.map(x => x.name).join('、'))}">+${off.length}</span>`);
+    }
+    $('agents').innerHTML = tags.join('') || '<span class="tag off">无可用代理</span>';
+  }).catch(() => { $('agents').innerHTML = '<span class="tag off">读取失败</span>'; });
+}
+
+/* ================= 账号 ================= */
+let toastTimer = null;
+function toast(msg, ms) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('on'), ms || 4200);
+}
+
+function hueOf(s) {
+  let h = 0;
+  for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360;
+  return h;
+}
+
+async function loadAccounts() {
+  let d;
+  try {
+    d = await (await fetch('/api/accounts')).json();
+  } catch (e) {
+    $('acctbar').innerHTML = '<div class="acct-loading">账号读取失败</div>';
+    return;
+  }
+  if (!d.ok || !Array.isArray(d.accounts) || !d.accounts.length) {
+    $('acctbar').innerHTML = '<div class="acct-loading">没读到 WorkDaddy 的账号档案</div>';
+    return;
+  }
+  renderAccounts(d);
+}
+
+function renderAccounts(d) {
+  ACC_DATA = d;
+  const max = Math.max(...d.accounts.map(a => a.credit.total || 0), 1);
+  $('acctbar').innerHTML = d.accounts.map(a => {
+    const raw = String(a.nickname || '?');
+    const m = raw.match(/[0-9A-Za-z\u4e00-\u9fa5]+/);
+    const first = m ? (/^\d/.test(m[0]) ? m[0].slice(0, 2) : m[0].slice(0, 1)) : '?';
+    const h = hueOf(a.uid);
+    const pct = Math.max(2, Math.round(((a.credit.total || 0) / max) * 100));
+    const ava = a.avatar ? `<img src="${esc(a.avatar)}" alt="" onerror="this.remove()">` : '';
+    const packs = (a.expiry && a.expiry.packs) ? a.expiry.packs.length : 0;
+    const nextTs = a.credit.nextExpireAt ? fmtDate(a.credit.nextExpireAt) : '—';
+    const soon = a.credit.soonExpiring > 0;
+    return `<div class="acc${a.current ? ' current' : ''}">
+      <div class="acc-top">
+        <div class="ava" style="background:hsl(${h} 42% 52%)"><span>${esc(first)}</span>${ava}</div>
+        <div class="idbox">
+          <div class="nm">${esc(a.nickname)}
+            <i>个人版</i>
+            ${a.checkedIn ? '<i class="ok">今日已签</i>' : ''}
+            ${a.current ? '<i class="cur">当前</i>' : ''}
+          </div>
+          <div class="sm" title="uid ${esc(a.uid)}">${a.phone && a.phone !== a.nickname ? `手机 ${esc(a.phone)} · ` : ''}uin ${esc(a.uin)}</div>
+        </div>
+        <div class="amt"><b>${Number(a.credit.total || 0).toFixed(2)}</b><small>积分</small></div>
+      </div>
+      <div class="vbar"><i style="width:${pct}%"></i></div>
+      <div class="acc-foot">
+        <span class="tl">有效期至 ${nextTs}${soon ? ` · ${a.credit.soonExpiring.toFixed(0)} 分 7 天内到期` : ''}</span>
+        <span class="used">今日已用 <b>${Number(a.todayUsed || 0).toFixed(2)}</b></span>
+      </div>
+      <div class="acc-acts">
+        <button data-exp="${esc(a.uid)}">积分到期分布（${packs} 个包）</button>
+        ${a.current ? '' : `<button class="use" data-uid="${esc(a.uid)}" data-nick="${esc(a.nickname)}">切到</button>`}
+      </div>
+    </div>`;
+  }).join('');
+
+  $('acctbar').querySelectorAll('.use').forEach(b => b.addEventListener('click', () => armSwitch(b)));
+  $('acctbar').querySelectorAll('[data-exp]').forEach(b => b.addEventListener('click', () => openExpiry(b.dataset.exp)));
+}
+
+function fmtDate(ts) {
+  const d = new Date(Number(ts));
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/* ================= 积分到期分布 ================= */
+let ACC_DATA = null;
+let expUid = '';
+
+function expRow(days, amount, max, extra) {
+  // 用平方根压缩比例，小额度也看得见，但大小顺序不变
+  const pct = Math.max(3, Math.round(Math.sqrt(amount / max) * 100));
+  const hot = days >= 0 && days <= 7;
+  const label = days < 0 ? '无期限' : `${days} 天`;
+  return `<div class="exprow${hot ? ' hot' : ''}">
+    <span class="d">${label}</span>
+    <span class="bb"><i style="width:${pct}%"></i></span>
+    <span class="v">${Number(amount).toFixed(2)}${extra || ''}</span>
+  </div>`;
+}
+
+function openExpiry(uid) {
+  expUid = uid || '';
+  const d = ACC_DATA;
+  if (!d) return;
+  const acc = d.accounts.find(a => a.uid === expUid) || d.accounts[0];
+  const buckets = acc.expiry.buckets;
+  const max = Math.max(...buckets.map(b => b.amount), 1);
+  $('exptitle').textContent = `${acc.nickname} · 积分到期分布`;
+  $('expbuckets').innerHTML = `<h4>剩余天数 → 积分</h4>` +
+    buckets.map(b => expRow(b.days, b.amount, max)).join('');
+  const packs = acc.expiry.packs;
+  $('exppacks').innerHTML = `<h4>积分包（按到期排序，共 ${packs.length} 个）</h4>` +
+    packs.map(p => `<div class="pk">
+      <span class="n" title="${esc(p.source)}">${esc(p.source)}</span>
+      <span class="r">${p.remaining.toFixed(2)}</span>
+      <span class="e">${p.expiresAt ? fmtDate(p.expiresAt).slice(5, 10) : '—'}</span>
+    </div>`).join('');
+  $('expfoot').textContent = `合计 ${acc.credit.total.toFixed(2)} 积分 · 最近到期 ${acc.credit.nextExpireIn != null ? acc.credit.nextExpireIn + ' 天后' : '—'}`;
+  $('expall').textContent = '看 3 个账号合计';
+  $('expall').onclick = showExpiryAll;
+  $('expmask').classList.add('on');
+}
+
+function showExpiryAll() {
+  const d = ACC_DATA;
+  if (!d) return;
+  const max = Math.max(...d.expiryAll.map(b => b.amount), 1);
+  $('exptitle').textContent = `${d.accounts.length} 个账号 · 积分到期分布`;
+  $('expbuckets').innerHTML = `<h4>剩余天数 → 积分</h4>` +
+    d.expiryAll.map(b => expRow(b.days, b.amount, max, b.count > 1 ? ` <small style="color:var(--faint)">×${b.count}</small>` : '')).join('');
+  $('exppacks').innerHTML = `<h4>各账号余额</h4>` + d.accounts.map(a => `<div class="pk">
+    <span class="n">${esc(a.nickname)}</span>
+    <span class="r">${a.credit.total.toFixed(2)}</span>
+    <span class="e">${a.credit.nextExpireIn != null ? a.credit.nextExpireIn + '天' : '—'}</span>
+  </div>`).join('');
+  $('expfoot').textContent = `合计 ${d.totalCredits.toFixed(2)} 积分 · 今日已用 ${d.todayUsedTotal.toFixed(2)}`;
+  $('expall').textContent = '看单个账号';
+  $('expmask').classList.add('on');
+  $('expall').onclick = () => { $('expall').onclick = showExpiryAll; openExpiry(expUid); };
+}
+
+function armSwitch(btn) {
+  if (btn.dataset.armed !== '1') {
+    btn.dataset.armed = '1';
+    btn.classList.add('arm');
+    btn.textContent = '确认切换？';
+    clearTimeout(btn._t);
+    btn._t = setTimeout(() => {
+      btn.dataset.armed = '0';
+      btn.classList.remove('arm');
+      btn.textContent = '切到';
+    }, 6000);
+    return;
+  }
+  clearTimeout(btn._t);
+  doSwitch(btn.dataset.uid, btn);
+}
+
+async function doSwitch(uid, btn) {
+  btn.disabled = true;
+  btn.textContent = '切换中…';
+  try {
+    const r = await fetch('/api/switch', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ uid })
+    });
+    const d = await r.json();
+    if (d.ok) {
+      toast('登录文件已换成另一个号。命令行下一次调用立即生效；GUI 需要重启 WorkBuddy 才会显示新账号。');
+      await loadAccounts();
+    } else {
+      btn.textContent = '失败';
+      btn.title = d.error || d.detail || '';
+      toast('切换失败：' + (d.error || d.detail || '未知原因'), 6000);
+      setTimeout(() => { btn.textContent = '切到'; btn.disabled = false; }, 2500);
+    }
+  } catch (e) {
+    btn.textContent = '失败';
+    btn.disabled = false;
+    toast('切换请求没发出去：' + e.message, 5000);
+  }
+}
+
+/* ================= 项目目录 ================= */
+function setProject(dir) {
+  pickedDir = dir || '';
+  if (!dir) {
+    $('pname').textContent = '选择项目文件夹';
+    $('ppath').textContent = '点这里挑一个目录，不用记路径';
+    return;
+  }
+  const parts = dir.replace(/[\\/]+$/, '').split(/[\\/]/);
+  $('pname').textContent = parts[parts.length - 1] || dir;
+  $('ppath').textContent = dir;
+  localStorage.setItem('room.cwd', dir);
+  const rec = JSON.parse(localStorage.getItem('room.recent') || '[]').filter(x => x !== dir);
+  rec.unshift(dir);
+  localStorage.setItem('room.recent', JSON.stringify(rec.slice(0, 6)));
+}
+
+function recentDirs() {
+  try { return JSON.parse(localStorage.getItem('room.recent') || '[]'); } catch (_) { return []; }
+}
+
+async function openDlg() {
+  $('mask').classList.add('on');
+  curDir = pickedDir || '';
+  await renderPlaces();
+  await listDir(curDir);
+  document.addEventListener('keydown', escClose);
+}
+function closeDlg() {
+  $('mask').classList.remove('on');
+  document.removeEventListener('keydown', escClose);
+}
+function escClose(e) { if (e.key === 'Escape') closeDlg(); }
+
+async function renderPlaces() {
+  let data = { places: [], drives: [] };
+  try { data = await (await fetch('/api/fs/places')).json(); } catch (_) {}
+  const recent = recentDirs();
+  let html = '';
+  if (recent.length) {
+    html += '<div class="grp">最近使用</div>';
+    html += recent.map(p => `<div class="item" data-p="${esc(p)}" title="${esc(p)}">🕘 ${esc(p.split(/[\\/]/).pop() || p)}</div>`).join('');
+  }
+  html += '<div class="grp">常用位置</div>';
+  html += (data.places || []).map(x => `<div class="item" data-p="${esc(x.path)}" title="${esc(x.path)}">📁 ${esc(x.name)}</div>`).join('');
+  html += '<div class="grp">此电脑</div>';
+  html += (data.drives || []).map(x => `<div class="item" data-p="${esc(x.path)}">💽 ${esc(x.name)}</div>`).join('');
+  $('places').innerHTML = html;
+  $('places').querySelectorAll('.item').forEach(el => {
+    el.addEventListener('click', () => listDir(el.dataset.p));
+  });
+}
+
+async function listDir(dir) {
+  const q = dir ? ('?path=' + encodeURIComponent(dir)) : '';
+  $('dirlist').innerHTML = '<div class="msg">读取中…</div>';
+  let data;
+  try {
+    const r = await fetch('/api/fs/list' + q);
+    data = await r.json();
+  } catch (e) {
+    $('dirlist').innerHTML = '<div class="msg">连不上本地服务</div>';
+    return;
+  }
+  if (data.error) {
+    $('dirlist').innerHTML = `<div class="msg">${esc(data.error)}</div>`;
+    return;
+  }
+  curDir = data.path || '';
+  $('curp').textContent = curDir || '选择一个磁盘';
+  renderCrumbs(curDir);
+  const dirs = data.dirs || [];
+  if (!dirs.length) {
+    $('dirlist').innerHTML = '<div class="msg">这层没有子文件夹，可以直接选中当前目录</div>';
+  } else {
+    $('dirlist').innerHTML = dirs.map(d =>
+      `<div class="row-i" data-p="${esc(d.path)}"><span class="fi">${d.drive ? '💽' : '📁'}</span><span class="nm">${esc(d.name)}</span></div>`
+    ).join('');
+    $('dirlist').querySelectorAll('.row-i').forEach(el => {
+      el.addEventListener('click', () => listDir(el.dataset.p));
+    });
+  }
+  // 左侧高亮
+  $('places').querySelectorAll('.item').forEach(el => {
+    el.classList.toggle('on', el.dataset.p === curDir);
+  });
+  // 记住父级用于“上一级”
+  $('dirlist').dataset.parent = data.parent || '';
+}
+
+function renderCrumbs(dir) {
+  const box = $('crumbs');
+  if (!dir) { box.innerHTML = '<span class="c last">此电脑</span>'; return; }
+  const norm = dir.replace(/[\\/]+$/, '');
+  const parts = norm.split(/[\\/]/);
+  let acc = '';
+  const frags = [];
+  parts.forEach((p, i) => {
+    if (i === 0) { acc = p + '\\'; frags.push({ label: p, path: acc }); }
+    else { acc = acc.replace(/[\\/]+$/, '') + '\\' + p; frags.push({ label: p, path: acc }); }
+  });
+  box.innerHTML = '<span class="c" data-p="">此电脑</span>' + frags.map((f, i) =>
+    `<span class="sep">›</span><span class="c ${i === frags.length - 1 ? 'last' : ''}" data-p="${esc(f.path)}">${esc(f.label)}</span>`
+  ).join('');
+  box.querySelectorAll('.c').forEach(el => {
+    el.addEventListener('click', () => listDir(el.dataset.p));
+  });
+  box.scrollLeft = box.scrollWidth;
+}
+
+$('projbtn').addEventListener('click', openDlg);
+$('closeDlg').addEventListener('click', closeDlg);
+$('mask').addEventListener('click', (e) => { if (e.target === $('mask')) closeDlg(); });
+$('pick').addEventListener('click', () => { setProject(curDir); closeDlg(); });
+
+/* ================= 卡片 ================= */
+function makeCard(agent, label, why) {
+  if (cards.has(agent)) cards.get(agent).el.remove();
+  const el = document.createElement('div');
+  el.className = 'card';
+  el.innerHTML = `
+    <div class="head">
+      <span class="dot run"></span>
+      <span class="name">${esc(label || agent)}</span>
+      <span class="kind">CLI</span>
+      <span class="sub" data-timer>0.0s</span>
+    </div>
+    <div class="why">${esc(why || '')}</div>
+    <div class="log" data-log></div>
+    <pre data-out>等待返回…</pre>`;
+  $('grid').appendChild(el);
+  const rec = {
+    el, log: el.querySelector('[data-log]'), out: el.querySelector('[data-out]'),
+    dot: el.querySelector('.dot'), timer: el.querySelector('[data-timer]'),
+    started: Date.now(), tid: null
+  };
+  rec.tid = setInterval(() => { rec.timer.textContent = fmt(Date.now() - rec.started); }, 100);
+  cards.set(agent, rec);
+  return rec;
+}
+
+function makeManualCard(t) {
+  const el = document.createElement('div');
+  el.className = 'card manual';
+  el.innerHTML = `
+    <div class="head">
+      <span class="dot"></span>
+      <span class="name">${esc(t.label || t.agent)}</span>
+      <span class="kind">GUI</span>
+      <span class="sub">待投递</span>
+    </div>
+    <div class="why">${esc(t.why || '')}</div>
+    <div class="promptbox">${esc(t.prompt || '')}</div>
+    <div class="waiting">等你在应用里认领；也可以让它通过 MCP 自己取单</div>
+    <div class="foot">
+      <button class="mini" data-copy>复制指令</button>
+      <button class="mini ghost" data-open>打开应用</button>
+      <button class="mini ghost" data-ack>标记已投递</button>
+    </div>
+    <pre data-out style="display:none"></pre>`;
+  $('grid').appendChild(el);
+
+  const rec = { el, taskId: t.id, agent: t.agent, out: el.querySelector('[data-out]'), done: false };
+  manualCards.set(t.id, rec);
+
+  el.querySelector('[data-copy]').addEventListener('click', async (e) => {
+    const text = t.prompt || '';
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (_) {
+      const ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); ta.remove();
+    }
+    const b = e.currentTarget; const old = b.textContent;
+    b.textContent = '已复制'; setTimeout(() => { b.textContent = old; }, 1200);
+  });
+
+  el.querySelector('[data-open]').addEventListener('click', async (e) => {
+    const b = e.currentTarget;
+    if (!t.app) { b.textContent = '未配置 exe 路径'; return; }
+    try {
+      const r = await fetch('/api/open', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path: t.app })
+      });
+      const d = await r.json();
+      if (d.error) { b.textContent = '请手动打开'; setTimeout(() => { b.textContent = '打开应用'; }, 1600); }
+    } catch (_) {}
+  });
+
+  el.querySelector('[data-ack]').addEventListener('click', async (e) => {
+    const b = e.currentTarget;
+    await patchTask(t.id, { status: 'claimed' });
+    b.textContent = '已标记';
+    el.querySelector('.waiting').textContent = '已投递，等结果';
+  });
+
+  return rec;
+}
+
+async function patchTask(id, patch) {
+  try {
+    await fetch('/api/inbox/patch', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(Object.assign({ id }, patch))
+    });
+  } catch (_) {}
+}
+
+function pushLog(rec, text) {
+  const line = document.createElement('div');
+  line.textContent = text;
+  rec.log.appendChild(line);
+  while (rec.log.childElementCount > 40) rec.log.removeChild(rec.log.firstChild);
+  rec.log.scrollTop = rec.log.scrollHeight;
+}
+
+/* ================= 派活 ================= */
+async function run() {
+  const task = $('task').value.trim();
+  if (!task) return;
+  $('grid').innerHTML = ''; cards.clear(); manualCards.clear();
+  $('plan').innerHTML = ''; $('stage').textContent = '';
+  $('run').disabled = true;
+  t0 = Date.now();
+  pollSince = new Date(Date.now() - 1000).toISOString();
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+
+  let res;
+  try {
+    res = await fetch('/api/run', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        task,
+        cwd: pickedDir || undefined,
+        allowGui: $('allowGui').checked
+      })
+    });
+  } catch (e) {
+    $('stage').textContent = '连不上本地服务：' + e.message;
+    $('run').disabled = false; return;
+  }
+
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = '';
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf('\n\n')) !== -1) {
+      const frame = buf.slice(0, i); buf = buf.slice(i + 2);
+      const line = frame.split('\n').find(l => l.startsWith('data: '));
+      if (!line) continue;
+      let ev; try { ev = JSON.parse(line.slice(6)); } catch (_) { continue; }
+      handle(ev);
+    }
+  }
+  $('run').disabled = false;
+  const tail = manualCards.size ? ` · ${manualCards.size} 个 GUI 任务待投递` : '';
+  $('stage').textContent = `全部结束 · 总耗时 ${fmt(Date.now() - t0)}${tail}`;
+  if (manualCards.size) startPolling();
+}
+
+function handle(ev) {
+  if (ev.type === 'stage') { $('stage').textContent = ev.text; return; }
+  if (ev.type === 'warn') { $('stage').textContent = ev.text + (ev.raw ? '：' + ev.raw.replace(/\s+/g, ' ').slice(0, 160) : ''); return; }
+  if (ev.type === 'error') { $('stage').textContent = '出错：' + ev.text; return; }
+
+  if (ev.type === 'plan') {
+    $('stage').textContent = `分工完成（调度 ${fmt(ev.routedMs)}）· ${ev.plan.summary || ''}`;
+    ev.plan.assignments.forEach(a => {
+      const chip = document.createElement('div');
+      const isGui = (manualCards.has(a.agent)) || false;
+      chip.className = 'chip';
+      chip.innerHTML = `<b>${esc(a.agent)}</b> · ${esc(a.why || '')}`;
+      $('plan').appendChild(chip);
+    });
+    return;
+  }
+
+  if (ev.type === 'manual') {
+    makeManualCard(ev.task);
+    return;
+  }
+
+  if (ev.type === 'start') {
+    const rec = makeCard(ev.agent, ev.agent, ev.why);
+    rec.out.textContent = '';
+    pushLog(rec, '▶ ' + ev.subtask.slice(0, 180));
+    return;
+  }
+
+  if (ev.type === 'log') {
+    const rec = cards.get(ev.agent);
+    if (rec) pushLog(rec, ev.text);
+    return;
+  }
+
+  if (ev.type === 'result') {
+    const rec = cards.get(ev.agent);
+    if (!rec) return;
+    clearInterval(rec.tid);
+    rec.dot.className = 'dot ' + (ev.ok ? 'ok' : 'bad');
+    rec.timer.textContent = fmt(ev.ms);
+    rec.out.textContent = ev.text || '(空)';
+    return;
+  }
+}
+
+/* ================= GUI 任务轮询 ================= */
+function startPolling() {
+  if (pollTimer) return;
+  pollTimer = setInterval(async () => {
+    if (!manualCards.size) { clearInterval(pollTimer); pollTimer = null; return; }
+    let data;
+    try {
+      const r = await fetch('/api/inbox?since=' + encodeURIComponent(pollSince));
+      data = await r.json();
+    } catch (_) { return; }
+    (data.tasks || []).forEach(t => {
+      pollSince = t.updatedAt || t.createdAt || pollSince;
+      const rec = manualCards.get(t.id);
+      if (!rec) return;
+      if (t.status === 'done' && !rec.done) {
+        rec.done = true;
+        rec.el.querySelector('.dot').className = 'dot ok';
+        rec.el.querySelector('.waiting').textContent = '已回帖';
+        rec.el.querySelector('.sub').textContent = '完成';
+        rec.out.style.display = 'block';
+        rec.out.textContent = t.result || '(空)';
+        const okBtn = rec.el.querySelector('[data-ack]');
+        if (okBtn) okBtn.remove();
+      } else if (t.status === 'claimed' && !rec.done) {
+        rec.el.querySelector('.waiting').textContent = '已被认领，正在跑';
+      }
+    });
+  }, 2000);
+}
+
+/* ================= 额度总览 ================= */
+const fmtNum = (n) => {
+  const v = Number(n) || 0;
+  if (v >= 1e8) return (v / 1e8).toFixed(2) + '亿';
+  if (v >= 1e4) return (v / 1e4).toFixed(1) + '万';
+  if (v >= 1000) return v.toLocaleString('zh-CN');
+  return String(Math.round(v * 100) / 100);
+};
+
+function qcCard(x) {
+  const badgeCls = x.badge === '官方' ? 'ok' : (x.badge === '本地' ? 'part' : '');
+  const dim = x.status === 'unconfigured' || x.status === 'error' ? ' dim' : '';
+
+  // 主数字：余额 > 剩余百分比 > 7 日用量
+  let main = '';
+  if (x.balance) {
+    main = `${fmtNum(x.balance.amount)}<small>${esc(x.balance.unit)}</small>`;
+  } else if (x.windows && x.windows.length && x.windows[0].remainingPercent != null) {
+    main = `${x.windows[0].remainingPercent}<span class="pct">% 剩余</span>`;
+  } else if (x.status === 'unconfigured' || x.status === 'error') {
+    main = '<span class="pct">未接入</span>';
+  } else if (x.usage) {
+    const d7 = x.usage.d7 || { count: 0 };
+    main = x.usage.unit === 'tokens'
+      ? `${fmtNum(d7.tokens)}<small>tokens / 7 天</small>`
+      : `${fmtNum(d7.count)}<small>${esc(x.usage.unit)} / 7 天</small>`;
+  } else {
+    main = x.plan ? `<span class="pct">${esc(x.plan)}</span>` : '<span class="pct">无数据</span>';
+  }
+
+  const wins = (x.windows || []).map((w) => {
+    const p = w.usedPercent == null ? 0 : Math.max(0, Math.min(100, w.usedPercent));
+    const right = w.amount != null
+      ? `${fmtNum(w.amount)} ${esc(w.unit || '')}`
+      : (w.resetIn || '');
+    const cls = p >= 80 ? 'hot' : '';
+    const barText = w.barText || (w.usedPercent == null ? '' : `已用 ${p}%`);
+    return `<div class="qc-win">
+      <div class="qc-wl"><span>${esc(w.label)}${barText ? ` · ${esc(barText)}` : ''}</span><span>${right}</span></div>
+      <div class="qc-bar"><i class="${cls}" style="width:${p}%"></i></div>
+    </div>`;
+  }).join('');
+
+  const chips = x.usage ? [
+    ['5h', x.usage.h5], ['今日', x.usage.d1], ['7日', x.usage.d7]
+  ].map(([label, u]) => {
+    if (!u) return '';
+    const v = x.usage.unit === 'tokens' ? fmtNum(u.tokens) : fmtNum(u.count);
+    const t = x.usage.unit === 'tokens' ? 'tokens' : x.usage.unit;
+    return `<span class="qc-chip">${label} <b>${v}</b> ${esc(t)}</span>`;
+  }).join('') : '';
+
+  const act = x.link
+    ? `<a href="${esc(x.link)}" target="_blank" rel="noreferrer">打开</a>`
+    : '';
+  const keyBtn = x.id === 'deepseek'
+    ? `<button data-key="deepseek">${x.keyMasked ? '换 Key' : '填 Key'}</button>`
+    : '';
+
+  return `<div class="qc${dim}">
+    <div class="qc-top">
+      <span class="qc-name" title="${esc(x.vendor || '')}">${esc(x.name)}</span>
+      <span class="qc-badge ${badgeCls}">${esc(x.badge || '')}</span>
+      <span class="sp" style="margin-left:auto"></span>
+      ${x.plan ? `<span class="qc-badge">${esc(x.plan)}</span>` : ''}
+    </div>
+    <div class="qc-main">${main}</div>
+    ${wins}
+    ${chips ? `<div class="qc-chips">${chips}</div>` : ''}
+    ${x.note ? `<div class="qc-note" title="${esc(x.note)}">${esc(x.note)}</div>` : ''}
+    <div class="qc-foot">
+      <span title="${esc(x.source || '')}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:70%">${esc(x.source || '')}</span>
+      <span class="sp"></span>${act}${keyBtn}
+    </div>
+  </div>`;
+}
+
+function loadQuotas() {
+  $('qsub').textContent = '读取中…';
+  fetch('/api/quotas').then(r => r.json()).then(d => {
+    if (d.error) throw new Error(d.error);
+    const items = d.items || [];
+    $('qgrid').innerHTML = items.map(qcCard).join('') || '<div class="empty">没有可显示的额度</div>';
+    const official = items.filter(x => x.badge === '官方').length;
+    const t = new Date(d.updatedAt);
+    $('qsub').textContent = `${official}/${items.length} 家拿到官方额度 · ${t.toLocaleTimeString('zh-CN', { hour12: false })} 更新`;
+    $('qgrid').querySelectorAll('[data-key]').forEach(b => {
+      b.addEventListener('click', () => openKeyDlg());
+    });
+  }).catch(e => {
+    $('qsub').textContent = '读取失败';
+    $('qgrid').innerHTML = `<div class="empty">${esc(e.message)}</div>`;
+  });
+}
+
+function openKeyDlg() {
+  $('keymask').classList.add('on');
+  $('keymsg').textContent = '';
+  $('keyinput').value = '';
+  setTimeout(() => $('keyinput').focus(), 60);
+}
+
+function closeKeyDlg() { $('keymask').classList.remove('on'); }
+
+function saveKey() {
+  const key = $('keyinput').value.trim();
+  if (!key) { $('keymsg').textContent = '先粘贴 key'; return; }
+  $('keymsg').textContent = '校验中…';
+  fetch('/api/keys', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ provider: 'deepseek', key })
+  }).then(r => r.json()).then(d => {
+    if (!d.ok) { $('keymsg').textContent = d.error || '失败'; return; }
+    $('keymsg').textContent = '已保存';
+    setTimeout(() => { closeKeyDlg(); loadQuotas(); }, 400);
+  }).catch(e => { $('keymsg').textContent = e.message; });
+}
+
+/* ================= 启动 ================= */
+$('expall').onclick = showExpiryAll;
+$('expclose').addEventListener('click', () => $('expmask').classList.remove('on'));
+$('expmask').addEventListener('click', (e) => { if (e.target === $('expmask')) $('expmask').classList.remove('on'); });
+$('qrefresh').addEventListener('click', loadQuotas);
+$('keyclose').addEventListener('click', closeKeyDlg);
+$('keysave').addEventListener('click', saveKey);
+$('keymask').addEventListener('click', (e) => { if (e.target === $('keymask')) closeKeyDlg(); });
+setInterval(loadQuotas, 60000);
+$('run').addEventListener('click', run);
+$('clear').addEventListener('click', () => {
+  $('task').value = ''; $('grid').innerHTML = ''; cards.clear(); manualCards.clear();
+  $('plan').innerHTML = ''; $('stage').textContent = '';
+  $('grid').innerHTML = '<div class="empty">还没开工。选好文件夹，写完任务按「派活」。</div>';
+});
+$('task').addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') run(); });
+
+loadAgents();
+loadAccounts();
+loadQuotas();
+setProject(localStorage.getItem('room.cwd') || '');
+</script>
+</body>
+</html>
