@@ -307,6 +307,13 @@ const server = http.createServer((req, res) => {
     return res.end(fs.readFileSync(UI_PATH));
   }
 
+  // 轻量探活：桌面启动器用它判断服务是否就绪。
+  // 不能用 /api/agents —— 那个要逐个探测代理可执行文件是否在，冷启动时接近 1 秒。
+  if (req.method === 'GET' && url.pathname === '/api/ping') {
+    res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' });
+    return res.end('ok');
+  }
+
   if (req.method === 'GET' && url.pathname === '/api/agents') {
     const list = Object.entries(AGENTS.agents).map(([k, a]) => {
       const kind = agentKind(k);
@@ -462,6 +469,18 @@ const server = http.createServer((req, res) => {
         return json(res, { error: '启动失败，请手动打开：' + e.message }, 500);
       }
     });
+    return;
+  }
+
+  // 退出应用：桌面快捷方式启动后，用户从面板里关掉整个后台进程。
+  // 要求自定义请求头，网页里的跨站表单无法伪造，避免误杀。
+  if (req.method === 'POST' && url.pathname === '/api/shutdown') {
+    req.resume();
+    if (req.headers['x-chorus-action'] !== 'shutdown') {
+      return json(res, { ok: false, error: '缺少确认头' }, 403);
+    }
+    json(res, { ok: true });
+    setTimeout(() => process.exit(0), 150);
     return;
   }
 

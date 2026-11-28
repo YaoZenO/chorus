@@ -4,7 +4,23 @@
 
 一句指令丢进去，它判断该谁来做，把活派下去，然后你在这个页面上看着它们干：谁在跑、跑到哪、回了什么、还剩多少额度。
 
-零依赖，`git clone` 完直接 `node room/server.js`。
+零依赖。想双击就用 `app\chorus.exe`，想改代码就跑 `node room/server.js`。
+
+---
+
+## 两种启动方式
+
+**双击（日常用）**：桌面或开始菜单里的 `chorus`，双击后 1 秒左右出现一个独立窗口，没有地址栏，任务栏是自己的图标。后台服务由启动器拉起，关掉窗口不影响它。
+
+**命令行（改代码时用）**：
+
+```bash
+node room/server.js
+```
+
+浏览器打开 <http://127.0.0.1:7788>。两种方式看到的是同一个面板，端口只在本机回环地址上监听。
+
+退出：面板右上角「退出」按钮会结束后台服务；也可以再双击一次 `chorus`，它发现服务已在跑，只会重新开窗口。
 
 ---
 
@@ -30,9 +46,27 @@ cd chorus
 node room/server.js
 ```
 
-浏览器打开 <http://127.0.0.1:7788>。需要 Node 18+，不需要 `npm install`。
+需要 Node 22+（额度采集用到 `node:sqlite`），不需要 `npm install`。
 
 首次打开代理列表里大半是灰的——因为对应 CLI 还没登录，或者路径没对上。往下看两步就能亮。
+
+## 做成桌面应用
+
+`app\chorus.exe` 是用 Node 官方的 SEA（单可执行文件）机制把启动逻辑烧进 node 二进制得到的真 exe，双击即用。
+
+```bash
+npm i --no-save resedit        # 仅构建时需要，一次性
+node app/build.mjs E:\Nodejs\node.exe
+node app/install.mjs
+```
+
+- `build.mjs` 依次做：生成 SEA blob → 复制 node 二进制 → 注入 blob → 换图标、写文件属性、把 PE 子系统从 console 改成 GUI（去掉双击时那一下黑框）。
+- `install.mjs` 先写 `%APPDATA%\chorus\home.txt` 记住项目位置，再把 exe 复制进开始菜单和桌面。exe 可能被放在任何地方，它靠 home.txt 找项目；项目搬家只改这一个文件。
+- 产物约 87 MB，因为里面装的是整个 Node 运行时。启动器本身只做三件事：探活、拉起服务、开窗口，然后退出。
+
+窗口走 Edge 的应用模式（`--app`），没有地址栏和标签页。这也正是不必上 Electron 的原因：同一个 Chromium 内核，省掉约 100 MB 依赖。
+
+## 目录结构
 
 ## 两步配置
 
@@ -66,6 +100,12 @@ chorus/
 ├── server.js                MCP stdio 服务，给 GUI 应用挂
 ├── accounts.js              只读聚合 WorkDaddy 多账号档案
 ├── quotas.js                额度采集，官方 / 本地 / 未接入 三档
+├── app/                     桌面启动器（构建产物不入库）
+│   ├── chorus-launcher.js   SEA 入口：探活 → 起服务 → 开窗口 → 退出
+│   ├── build.mjs            一键构建 chorus.exe
+│   ├── install.mjs          装到开始菜单与桌面
+│   ├── make-icon.js         生成图标（ICO 多尺寸）
+│   └── set-icon.mjs         换图标 / 写属性 / 改 GUI 子系统
 └── room/
     ├── server.js            HTTP + SSE 服务，调度器在这里
     ├── ui.html              单文件界面

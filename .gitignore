@@ -12,6 +12,10 @@ room/inbox.json
 *.log
 logs/
 
+# 构建产物（可用 node app/build.mjs 重建）
+app/chorus.exe
+app/sea-prep.blob
+
 # 系统杂项
 .DS_Store
 Thumbs.db

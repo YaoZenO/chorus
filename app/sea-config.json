@@ -1,0 +1,7 @@
+{
+  "main": "app/chorus-launcher.js",
+  "output": "app/sea-prep.blob",
+  "disableExperimentalSEAWarning": true,
+  "useSnapshot": false,
+  "useCodeCache": false
+}

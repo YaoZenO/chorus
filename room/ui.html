@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>作战室 · 多代理调度台</title>
+<title>chorus · 多 AI 调度台</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%231f6f4a'/%3E%3Ccircle cx='19' cy='43' r='5.5' fill='%23fff'/%3E%3Ccircle cx='32' cy='31' r='5.5' fill='%23fff' opacity='.82'/%3E%3Ccircle cx='45' cy='19' r='5.5' fill='%23fff' opacity='.62'/%3E%3C/svg%3E">
 <style>
   :root{
     --bg:#f7f7f4; --panel:#fff; --line:#e4e4de; --line2:#eeece6;
@@ -130,6 +131,9 @@
   .qhead button{font-size:11px;padding:3px 10px;border-radius:7px;border:1px solid var(--line);
     background:var(--panel);color:var(--muted);cursor:pointer}
   .qhead button:hover{color:var(--ink);border-color:#d6d6ce}
+  header #appexit{flex:none;margin-left:10px;font-size:11px;padding:4px 11px;border-radius:7px;
+    border:1px solid var(--line);background:var(--panel);color:var(--muted);cursor:pointer}
+  header #appexit:hover{color:var(--bad);border-color:#e2c6c2}
   .qgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(228px,1fr));gap:10px}
   .qc{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px 11px;
     display:flex;flex-direction:column;gap:7px;min-height:118px}
@@ -288,8 +292,9 @@
 </head>
 <body>
 <header>
-  <div class="brand"><i></i>作战室</div>
+  <div class="brand"><i></i>chorus</div>
   <div class="agents" id="agents"></div>
+  <button id="appexit" title="关闭后台服务">退出</button>
 </header>
 
 <div class="accbar" id="acctbar"><div class="acct-loading">读取账号…</div></div>
@@ -1049,6 +1054,13 @@ $('expall').onclick = showExpiryAll;
 $('expclose').addEventListener('click', () => $('expmask').classList.remove('on'));
 $('expmask').addEventListener('click', (e) => { if (e.target === $('expmask')) $('expmask').classList.remove('on'); });
 $('qrefresh').addEventListener('click', loadQuotas);
+$('appexit').addEventListener('click', async () => {
+  if (!confirm('关闭 chorus 后台服务？面板会立即断开。')) return;
+  try {
+    await fetch('/api/shutdown', { method: 'POST', headers: { 'X-Chorus-Action': 'shutdown' } });
+  } catch (_) { /* 服务已经退了，正常 */ }
+  document.body.innerHTML = '<div style="display:flex;height:100vh;align-items:center;justify-content:center;color:#78786f;font-size:13px">chorus 已退出，可以直接关掉这个窗口。</div>';
+});
 $('keyclose').addEventListener('click', closeKeyDlg);
 $('keysave').addEventListener('click', saveKey);
 $('keymask').addEventListener('click', (e) => { if (e.target === $('keymask')) closeKeyDlg(); });
